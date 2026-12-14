@@ -60,6 +60,31 @@ class SplitTests(unittest.TestCase):
                         self.assertEqual(z.read(part), orig.read(part))
                 self.assertEqual(sum(s['part'] in z.namelist() for s in package.sheets), 1)
 
+    def test_fixed_sheet_grouping(self):
+        wb = Workbook()
+        wb.active.title = 'Sheet1'
+        wb.active['A1'] = 'Fixed'
+        wb.active['A1'].font = Font(bold=True)
+        for i in range(2, 5):
+            ws = wb.create_sheet(f'Sheet{i}')
+            ws['A1'] = i
+            ws['B1'] = '=Sheet1!A1'
+        source = BytesIO()
+        wb.save(source)
+        package = ExcelPackage(source.getvalue())
+        plan = package.filenames([1, 2, 3], fixed=[0])
+        files, archive = split_selected(package, plan)
+        self.assertEqual(len(files), 3)
+        for i, (name, data) in enumerate(files, 2):
+            self.assertEqual(name, f'Sheet{i}.xlsx')
+            result = load_workbook(BytesIO(data))
+            self.assertEqual(result.sheetnames, ['Sheet1', f'Sheet{i}'])
+            self.assertEqual(result['Sheet1']['A1'].value, 'Fixed')
+            self.assertTrue(result['Sheet1']['A1'].font.bold)
+            self.assertEqual(result[f'Sheet{i}']['B1'].value, '=Sheet1!A1')
+        plan = package.filenames([2, 3], fixed=[0, 1])
+        self.assertEqual(load_workbook(BytesIO(package.split_group(plan[0][0]))).sheetnames, ['Sheet1', 'Sheet2', 'Sheet3'])
+
 
 if __name__ == '__main__':
     unittest.main()

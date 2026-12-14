@@ -118,73 +118,95 @@ class ExcelPackage:
                         pending.append(target)
         return keep
 
-    def _trim_strings(self, parts, sheet, path):
+    def _trim_strings(self, parts, sheets):
         if not self.shared_path:
-            return False
+            return set()
         root = parse(parts[self.shared_path])
         items = root.findall('s:si', NS)
-        cells = sheet.xpath('.//s:c[@t="s"]/s:v', namespaces=NS)
+        cells_by_path = {path: sheet.xpath('.//s:c[@t="s"]/s:v', namespaces=NS) for path, sheet in sheets.items()}
+        cells = [cell for group in cells_by_path.values() for cell in group]
         used = sorted({int(c.text) for c in cells})
         if any(i < 0 or i >= len(items) for i in used):
             raise ValueError('Shared string index tidak valid.')
-        if used == list(range(len(items))):
-            return False
         mapping = {old: new for new, old in enumerate(used)}
         for i, item in enumerate(items):
             if i not in mapping:
                 root.remove(item)
         root.set('count', str(len(cells)))
         root.set('uniqueCount', str(len(used)))
-        changed = False
-        for cell in cells:
-            old = int(cell.text)
-            new = mapping[old]
-            if old != new:
-                cell.text = str(new)
-                changed = True
+        changed = set()
+        for path, group in cells_by_path.items():
+            for cell in group:
+                old = int(cell.text)
+                new = mapping[old]
+                if old != new:
+                    cell.text = str(new)
+                    changed.add(path)
         parts[self.shared_path] = xml(root)
         return changed
 
     def split(self, index):
-        info = self.sheets[index]
+        return self.split_group([index])
+
+    def split_group(self, indices):
+        indices = sorted(set(indices))
+        if not indices or any(i < 0 or i >= len(self.sheets) for i in indices):
+            raise ValueError('Pilihan sheet tidak valid.')
+        selected = set(indices)
+        positions = {old: new for new, old in enumerate(indices)}
+        visible = [i for i in indices if self.sheets[i]['state'] == 'visible']
+        active = visible[0] if visible else indices[0]
         parts = self.parts.copy()
         wb = parse(parts[self.workbook_path])
         rels = parse(parts[self.workbook_rels])
         sheets = wb.find('s:sheets', NS)
         for i, item in enumerate(list(sheets)):
-            if i != index:
+            if i not in selected:
                 sheets.remove(item)
-            else:
+            elif i == active:
                 item.attrib.pop('state', None)
-        removed = {s['rid'] for s in self.sheets if s['index'] != index}
+        removed = {s['rid'] for s in self.sheets if s['index'] not in selected}
         for rel in list(rels):
             if rel.get('Id') in removed or relationship_kind(rel) == 'calcChain':
                 rels.remove(rel)
         for view in wb.findall('s:bookViews/s:workbookView', NS):
-            view.set('activeTab', '0')
+            view.set('activeTab', str(positions[active]))
             view.set('firstSheet', '0')
         names = wb.find('s:definedNames', NS)
         if names is not None:
+            removed_names = {s['name'].casefold() for s in self.sheets if s['index'] not in selected}
             for name in list(names):
                 local = name.get('localSheetId')
                 if local is not None:
-                    if local != str(index):
+                    if int(local) not in positions:
                         names.remove(name)
-                    else:
-                        name.set('localSheetId', '0')
+                        continue
+                    name.set('localSheetId', str(positions[int(local)]))
+                text = name.text or ''
+                direct = re.fullmatch(r"=?\s*(?:'((?:[^']|'')+)'|([^!'\[\],:]+))!\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?\s*", text, re.IGNORECASE)
+                if direct:
+                    sheet_name = (direct.group(1) or direct.group(2)).replace("''", "'")
+                    if sheet_name.casefold() in removed_names:
+                        names.remove(name)
             if not len(names):
                 wb.remove(names)
         parts[self.workbook_path] = xml(wb)
         parts[self.workbook_rels] = xml(rels)
-        path = info['part']
-        sheet = parse(parts[path])
-        changed = self._trim_strings(parts, sheet, path)
-        for view in sheet.findall('s:sheetViews/s:sheetView', NS):
-            if view.get('tabSelected') not in ('1', 'true'):
-                view.set('tabSelected', '1')
-                changed = True
-        if changed:
-            parts[path] = xml(sheet)
+        roots = {self.sheets[i]['part']: parse(parts[self.sheets[i]['part']]) for i in indices}
+        changed = self._trim_strings(parts, roots)
+        for i in indices:
+            path = self.sheets[i]['part']
+            sheet = roots[path]
+            for view in sheet.findall('s:sheetViews/s:sheetView', NS):
+                old = view.get('tabSelected') in ('1', 'true')
+                if old != (i == active):
+                    if i == active:
+                        view.set('tabSelected', '1')
+                    else:
+                        view.attrib.pop('tabSelected', None)
+                    changed.add(path)
+            if path in changed:
+                parts[path] = xml(sheet)
         if 'docProps/app.xml' in parts:
             props = parse(parts['docProps/app.xml'])
             for child in list(props):
@@ -193,7 +215,7 @@ class ExcelPackage:
             parts['docProps/app.xml'] = xml(props)
         keep = self._reachable(parts)
         for other in self.sheets:
-            if other['index'] != index and other['part'] in keep:
+            if other['index'] not in selected and other['part'] in keep:
                 raise ValueError('Sheet lain masih dibutuhkan oleh relasi internal workbook.')
         types = parse(parts['[Content_Types].xml'])
         for item in list(types):
@@ -207,10 +229,13 @@ class ExcelPackage:
                     z.writestr(part, data)
         return output.getvalue()
 
-    def filenames(self, indices, prefix=''):
+    def filenames(self, indices, prefix='', fixed=()):
+        fixed = set(fixed)
         used = set()
         result = []
         for index in indices:
+            if index in fixed:
+                continue
             base = safe_name(prefix + self.sheets[index]['name'])
             name = base + '.xlsx'
             n = 2
@@ -218,7 +243,7 @@ class ExcelPackage:
                 name = f'{base} ({n}).xlsx'
                 n += 1
             used.add(name.casefold())
-            result.append((index, name))
+            result.append((tuple(sorted(fixed | {index})) if fixed else index, name))
         return result
 
 
@@ -228,7 +253,7 @@ def split_selected(package, plan, progress=None):
     archive = BytesIO()
     with ZipFile(archive, 'w') as z:
         for i, (index, name) in enumerate(plan):
-            data = package.split(index)
+            data = package.split(index) if isinstance(index, int) else package.split_group(index)
             total += len(data)
             if total > MAX_OUTPUT:
                 raise ValueError('Total output melebihi 150 MB. Pilih lebih sedikit sheet.')

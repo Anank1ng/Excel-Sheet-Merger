@@ -7,8 +7,8 @@ from splitter import ExcelPackage, split_selected, safe_name
 
 st.set_page_config(page_title='Excel Sheet Splitter', page_icon='📗', layout='wide')
 st.title('Excel Sheet Splitter')
-st.caption('Version 2.0 · One worksheet, one Excel file')
-st.write('Pisahkan sheet dari satu workbook menjadi beberapa file Excel tanpa membangun ulang format cell.')
+st.caption('Version 2.1 · Split & Group worksheets')
+st.write('Pisahkan atau kelompokkan sheet dari satu workbook tanpa membangun ulang format cell.')
 
 file = st.file_uploader('Upload Excel workbook (.xlsx)', type=['xlsx'], accept_multiple_files=False)
 if file is None:
@@ -27,7 +27,15 @@ except Exception as exc:
     st.error(f'Workbook tidak dapat diproses: {exc}')
     st.stop()
 
-keys = [f'split-{file_key}-{s["index"]}' for s in package.sheets]
+mode = st.radio('Processing mode', ['Split individual sheets', 'Group with fixed sheets'], horizontal=True)
+fixed = []
+if mode == 'Group with fixed sheets':
+    st.subheader('Fixed sheets')
+    fixed = st.multiselect('Sheet yang selalu ikut di setiap file hasil', options=list(range(len(package.sheets))), default=[0], format_func=lambda i: package.sheets[i]['name'], key=f'fixed-{file_key}')
+    st.caption('Contoh: pilih Sheet1 sebagai fixed, lalu Sheet2 dan Sheet3 sebagai target. Hasil: Sheet1 + Sheet2 dan Sheet1 + Sheet3.')
+
+targets = [s for s in package.sheets if s['index'] not in fixed]
+keys = [f'group-target-{file_key}-{mode}-{s["index"]}' for s in targets]
 for key in keys:
     if key not in st.session_state:
         st.session_state[key] = True
@@ -36,36 +44,41 @@ def select_all(value):
     for key in keys:
         st.session_state[key] = value
 
-st.subheader('Select sheets')
+st.subheader('Target sheets' if mode == 'Group with fixed sheets' else 'Select sheets')
 a, b = st.columns(2)
 a.button('Select all', on_click=select_all, args=(True,))
 b.button('Deselect all', on_click=select_all, args=(False,))
 selected = []
 with st.container(border=True):
-    for sheet, key in zip(package.sheets, keys):
+    for sheet, key in zip(targets, keys):
         label = sheet['name']
         if sheet['state'] != 'visible':
-            label += f' ({sheet["state"]} → visible)'
+            label += f' ({sheet["state"]})'
         if st.checkbox(label, key=key):
             selected.append(sheet['index'])
 
 a, b, c = st.columns(3)
 a.metric('Total sheets', len(package.sheets))
-b.metric('Selected sheets', len(selected))
+b.metric('Fixed sheets' if mode == 'Group with fixed sheets' else 'Selected sheets', len(fixed) if mode == 'Group with fixed sheets' else len(selected))
 c.metric('Output Excel files', len(selected))
 prefix = st.checkbox('Tambahkan nama workbook sebagai awalan nama file', value=False)
 stem = safe_name(Path(file.name).stem)
-plan = package.filenames(selected, stem + ' - ' if prefix else '')
+plan = package.filenames(selected, stem + ' - ' if prefix else '', fixed=fixed)
+if mode == 'Group with fixed sheets' and not fixed:
+    st.warning('Pilih minimal satu fixed sheet.')
+    plan = []
+if not selected:
+    st.info('Pilih minimal satu target sheet.')
 st.subheader('Output preview')
 if plan:
-    st.dataframe([{'Sheet': package.sheets[i]['name'], 'Output file': name} for i, name in plan], hide_index=True, use_container_width=True)
-st.info('Data, style, tema, tabel, gambar dan chart yang terhubung ke sheet dipertahankan melalui struktur asli XLSX. Sheet tersembunyi dibuat visible karena setiap file harus memiliki satu sheet yang terlihat.')
-st.warning('Formula atau chart yang merujuk sheet lain mungkin tidak berfungsi setelah dipisah. Workbook kompleks tertentu ditolak. Hasil bukan sarana redaksi data rahasia: metadata dan cache workbook dapat tetap tersimpan. Periksa hasil sebelum dibagikan.')
-signature = (file_key, tuple(plan))
+    st.dataframe([{'Sheets in output': ' + '.join(package.sheets[i]['name'] for i in (group if isinstance(group, tuple) else (group,))), 'Output file': name} for group, name in plan], hide_index=True, use_container_width=True)
+st.info('Data, style, tema, tabel, gambar dan chart yang terhubung ke sheet dipertahankan melalui struktur asli XLSX. Urutan tab mengikuti workbook sumber. Jika semua sheet hasil tersembunyi, sheet pertama dibuat visible.')
+st.warning('Formula, named range, atau chart yang merujuk sheet yang tidak ikut dalam file dapat berubah atau tidak berfungsi. Workbook kompleks tertentu ditolak. Hasil bukan sarana redaksi data rahasia: metadata dan cache workbook dapat tetap tersimpan. Periksa hasil sebelum dibagikan.')
+signature = ('2.1', file_key, tuple(plan))
 result = st.session_state.get('split_result')
 if result and result[0] != signature:
     st.session_state.pop('split_result', None)
-if st.button('Split selected sheets', type='primary', disabled=not plan):
+if st.button('Generate grouped files' if mode == 'Group with fixed sheets' else 'Split selected sheets', type='primary', disabled=not plan):
     st.session_state.pop('split_result', None)
     bar = st.progress(0, text='Splitting workbook...')
     try:
