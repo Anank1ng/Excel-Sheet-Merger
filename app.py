@@ -6,6 +6,7 @@ from merger import read_workbook, plan_sheets, merge_workbooks
 
 st.set_page_config(page_title='Excel Sheet Merger', page_icon='📗', layout='wide')
 st.title('Excel Sheet Merger')
+st.caption('Version 1.1')
 st.caption('Upload multiple Excel workbooks, select worksheets, and download one combined workbook.')
 files = st.file_uploader('Upload Excel files (.xlsx)', type=['xlsx'], accept_multiple_files=True)
 if not files:
@@ -72,7 +73,14 @@ filename = Path(filename.replace('\\', '/')).name.strip() or 'Merged_Workbook.xl
 if not filename.lower().endswith('.xlsx'):
     filename += '.xlsx'
 st.caption('Mode cloud: format cell umum disalin. Formula cache dihitung ulang oleh Excel; fitur kompleks atau workbook yang tidak kompatibel ditolak. Kesetiaan format 100% tidak dijamin.')
-signature = (tuple(key for _, key in valid), tuple(tuple(s) for s in selections))
+active_books = [books[i] for i in dict.fromkeys(i for i, _, _ in plan)]
+if active_books:
+    first = active_books[0]
+    if any(b.loaded_theme != first.loaded_theme or b._colors != first._colors for b in active_books):
+        st.info('Tema atau palet warna berbeda terdeteksi. Warna dan font umum dikonversi dari tema sumber; tampilan tabel dan format berbasis tema tertentu mungkin berbeda.')
+    if any(b.epoch != first.epoch for b in active_books):
+        st.warning('Sistem tanggal berbeda. Nilai tanggal yang dikenali Excel disesuaikan; periksa angka serial tanggal dan formula tanggal pada hasil.')
+signature = ('1.1', tuple(key for _, key in valid), tuple(tuple(s) for s in selections))
 if st.button('Merge selected sheets', type='primary', disabled=not plan):
     st.session_state.pop('result', None)
     try:
