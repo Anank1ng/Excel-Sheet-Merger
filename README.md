@@ -1,15 +1,9 @@
-# Excel Sheet Merger — Cloud
+# Excel Sheet Splitter v2.0
 
-Bulk upload .xlsx workbooks, select individual worksheets, preview their output names, and download a single workbook with separate tabs. Duplicate sheet names are suffixed. No Excel desktop required.
+Replaces the original merger UI. Upload one .xlsx, choose sheets, download one .xlsx per selected sheet, individually or in a ZIP. Original worksheet names remain unchanged; hidden sheets become visible in their standalone files.
 
-## Deploy
+The engine edits the XLSX Open Packaging Convention directly, preserving the original style/theme parts, worksheet content, rich text, formulas and cached values, table and drawing relationships. Shared string indices and workbook metadata are adjusted, other worksheet relationships and unreachable parts removed. No Excel desktop or openpyxl save operation is required.
 
-Use Streamlit Community Cloud: repository `Anank1ng/Excel-Sheet-Merger`, branch `main`, main file `app.py`. Or locally: `pip install -r requirements.txt` then `streamlit run app.py`.
+Limitations: references to removed sheets (formulas, named ranges, validation, charts, hyperlinks) may stop working or recalculate differently. Some complex formats (pivot, query, external link, macros, dynamic array metadata, embedded objects, chart sheets) are rejected. Workbook-level caches and metadata can contain other information: not a data redaction tool. Not a guarantee of identical rendering. Input limit 50 MiB, expanded limit 200 MiB, combined output limit 150 MiB. Only standard .xlsx. Do not upload confidential data to an unapproved public hosting service.
 
-## Limitations
-
-The cloud engine copies values, formula text, common cell formatting, merged cells, row/column dimensions, validation, standard conditional formatting, tables and print settings. It is not a byte-identical Excel copier. Excel recalculates formula caches. Workbooks with drawings, pivots, external links, connections, custom defined names, duplicate table names or certain formula-reference risks are rejected conservatively. Formula dependencies through indirect references, conditional formatting, validations, or hyperlinks cannot be fully validated. Comments, named styles and other workbook-level settings may differ. Review the result before use. Use the Windows Excel COM edition when maximum fidelity is required. Files are processed in server memory; do not upload confidential workbooks to an unapproved public service.
-
-## Version 1.1
-
-Different workbook themes, indexed palettes and date systems no longer block merging. Common theme-based colors and Latin fonts are resolved to explicit source values, using the first selected workbook's theme and date system for output. Recognized date values are converted by openpyxl; raw date serials, date-dependent formulas, default blank-cell formatting and theme-dependent table styles may differ. Review output. Simple local formulas are allowed when duplicate sheet names are renamed; potentially cross-sheet or indirect formulas remain guarded.
+Deploy using the existing Streamlit Community Cloud app: repository Anank1ng/Excel-Sheet-Merger, main branch, app.py. Local: pip install -r requirements.txt; streamlit run app.py.
