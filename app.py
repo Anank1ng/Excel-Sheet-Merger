@@ -4,10 +4,11 @@ from pathlib import Path
 import streamlit as st
 
 from splitter import ExcelPackage, split_selected, safe_name
+from naming import normalize_filename, rename_plan
 
 st.set_page_config(page_title='Excel Sheet Splitter', page_icon='📗', layout='wide')
 st.title('Excel Sheet Splitter')
-st.caption('Version 2.1 · Split & Group worksheets')
+st.caption('Version 2.2 · Split, Group & Rename')
 st.write('Pisahkan atau kelompokkan sheet dari satu workbook tanpa membangun ulang format cell.')
 
 file = st.file_uploader('Upload Excel workbook (.xlsx)', type=['xlsx'], accept_multiple_files=False)
@@ -69,16 +70,32 @@ if mode == 'Group with fixed sheets' and not fixed:
     plan = []
 if not selected:
     st.info('Pilih minimal satu target sheet.')
-st.subheader('Output preview')
+st.subheader('Output preview & file names')
+zip_name = None
 if plan:
-    st.dataframe([{'Sheets in output': ' + '.join(package.sheets[i]['name'] for i in (group if isinstance(group, tuple) else (group,))), 'Output file': name} for group, name in plan], hide_index=True, use_container_width=True)
+    st.caption('Double-click kolom Output file untuk mengubah nama setiap Excel. Ekstensi .xlsx ditambahkan otomatis. Nama tab di dalam Excel tetap asli.')
+    rows = [{'Sheets in output': ' + '.join(package.sheets[i]['name'] for i in (group if isinstance(group, tuple) else (group,))), 'Output file': name} for group, name in plan]
+    editor_id = hashlib.sha256(repr((file_key, mode, tuple(plan))).encode()).hexdigest()
+    edited = st.data_editor(rows, key=f'output-names-{editor_id}', hide_index=True, use_container_width=True, num_rows='fixed', disabled=['Sheets in output'], column_config={'Output file': st.column_config.TextColumn('Output file (editable)', required=True)})
+    try:
+        plan = rename_plan(plan, [row['Output file'] for row in edited])
+    except ValueError as exc:
+        st.error(str(exc))
+        plan = []
+    requested_zip = st.text_input('ZIP file name', value=stem + '_Split.zip', key=f'zip-name-{file_key}')
+    try:
+        zip_name = normalize_filename(requested_zip, '.zip')
+    except ValueError as exc:
+        st.error(str(exc))
+    if plan:
+        st.caption('Nama final: ' + ', '.join(name for _, name in plan[:3]) + (f' (+{len(plan)-3} file lainnya)' if len(plan) > 3 else ''))
 st.info('Data, style, tema, tabel, gambar dan chart yang terhubung ke sheet dipertahankan melalui struktur asli XLSX. Urutan tab mengikuti workbook sumber. Jika semua sheet hasil tersembunyi, sheet pertama dibuat visible.')
 st.warning('Formula, named range, atau chart yang merujuk sheet yang tidak ikut dalam file dapat berubah atau tidak berfungsi. Workbook kompleks tertentu ditolak. Hasil bukan sarana redaksi data rahasia: metadata dan cache workbook dapat tetap tersimpan. Periksa hasil sebelum dibagikan.')
-signature = ('2.1', file_key, tuple(plan))
+signature = ('2.2', file_key, tuple(plan))
 result = st.session_state.get('split_result')
 if result and result[0] != signature:
     st.session_state.pop('split_result', None)
-if st.button('Generate grouped files' if mode == 'Group with fixed sheets' else 'Split selected sheets', type='primary', disabled=not plan):
+if st.button('Generate grouped files' if mode == 'Group with fixed sheets' else 'Split selected sheets', type='primary', disabled=not plan or not zip_name):
     st.session_state.pop('split_result', None)
     bar = st.progress(0, text='Splitting workbook...')
     try:
@@ -90,10 +107,10 @@ if st.button('Generate grouped files' if mode == 'Group with fixed sheets' else 
         st.error(f'Split failed: {exc}')
 
 result = st.session_state.get('split_result')
-if result and result[0] == signature:
+if result and result[0] == signature and zip_name:
     _, files, archive = result
     st.success(f'{len(files)} Excel files ready to download.')
-    st.download_button('Download all (.zip)', archive, file_name=stem + '_Split.zip', mime='application/zip', type='primary')
+    st.download_button('Download all (.zip)', archive, file_name=zip_name, mime='application/zip', type='primary')
     with st.expander('Download individual Excel files'):
         for i, (name, data) in enumerate(files):
             st.download_button(name, data, file_name=name, mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', key=f'download-{file_key}-{i}')
