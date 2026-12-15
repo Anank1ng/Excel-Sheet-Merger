@@ -1,4 +1,4 @@
-# Excel Sheet Splitter v2.3
+# Excel Sheet Splitter v2.4
 
 Replaces the original merger UI. Upload one .xlsx, choose sheets, download one .xlsx per selected sheet, individually or in a ZIP. Original worksheet names and order remain unchanged; if all selected sheets are hidden, the first is made visible.
 
@@ -15,3 +15,9 @@ Select one or more fixed sheets, then select target sheets. Each output contains
 ## Custom Excel filenames
 
 Each selected target has its own clearly labeled text input for the output .xlsx filename. The exact validated filename appears in the preview, individual downloads, and ZIP entries. The .xlsx extension is added automatically. Empty, invalid, reserved or duplicate names are rejected. ZIP archive names are automatic. Worksheet names and the workbook processing engine are unchanged.
+
+## Full session reset
+
+Removing the uploaded workbook with X or replacing it clears all application processing state (previous output bytes, processing mode, fixed and target selections, filename inputs and prefix). The uploader widget itself is left under Streamlit's control. A subsequent upload, including the same workbook, starts with defaults. Normal reruns and download actions retain processing state while the source and output plan stay unchanged. This is a per-session reset, not a browser refresh or a server-wide cache purge.
+
+Run the reset unit tests with `python -m unittest discover -s tests -p test_session_reset.py`.

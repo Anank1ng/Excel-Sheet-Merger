@@ -5,30 +5,39 @@ import streamlit as st
 
 from splitter import ExcelPackage, split_selected, safe_name
 from naming import rename_plan
+from session_reset import UPLOAD_KEY, reset_processing_state, sync_source
 
 st.set_page_config(page_title='Excel Sheet Splitter', page_icon='📗', layout='wide')
 st.title('Excel Sheet Splitter')
-st.caption('Version 2.3 · Split, Group & Rename')
+st.caption('Version 2.4 · Full Session Reset')
 st.write('Pisahkan atau kelompokkan sheet dari satu workbook tanpa membangun ulang format cell.')
 
-file = st.file_uploader('Upload Excel workbook (.xlsx)', type=['xlsx'], accept_multiple_files=False)
+def on_source_change():
+    reset_processing_state(st.session_state)
+
+
+file = st.file_uploader(
+    'Upload Excel workbook (.xlsx)',
+    type=['xlsx'],
+    accept_multiple_files=False,
+    key=UPLOAD_KEY,
+    on_change=on_source_change,
+)
 if file is None:
-    st.session_state.pop('split_result', None)
+    sync_source(st.session_state, None)
     st.info('Upload satu file Excel untuk memulai.')
     st.stop()
 
 raw = file.getvalue()
 file_key = hashlib.sha256(raw).hexdigest()
-if st.session_state.get('split_file') != file_key:
-    st.session_state.pop('split_result', None)
-    st.session_state['split_file'] = file_key
+sync_source(st.session_state, (file.name, file_key))
 try:
     package = ExcelPackage(raw)
 except Exception as exc:
     st.error(f'Workbook tidak dapat diproses: {exc}')
     st.stop()
 
-mode = st.radio('Processing mode', ['Split individual sheets', 'Group with fixed sheets'], horizontal=True)
+mode = st.radio('Processing mode', ['Split individual sheets', 'Group with fixed sheets'], horizontal=True, key='processing_mode')
 fixed = []
 if mode == 'Group with fixed sheets':
     st.subheader('Fixed sheets')
@@ -62,7 +71,7 @@ a, b, c = st.columns(3)
 a.metric('Total sheets', len(package.sheets))
 b.metric('Fixed sheets' if mode == 'Group with fixed sheets' else 'Selected sheets', len(fixed) if mode == 'Group with fixed sheets' else len(selected))
 c.metric('Output Excel files', len(selected))
-prefix = st.checkbox('Tambahkan nama workbook sebagai awalan nama file', value=False)
+prefix = st.checkbox('Tambahkan nama workbook sebagai awalan nama file', value=False, key='output_prefix')
 stem = safe_name(Path(file.name).stem)
 plan = package.filenames(selected, stem + ' - ' if prefix else '', fixed=fixed)
 if mode == 'Group with fixed sheets' and not fixed:
@@ -100,7 +109,7 @@ if plan:
         st.dataframe([{'Isi workbook': ' + '.join(package.sheets[i]['name'] for i in (group if isinstance(group, tuple) else (group,))), 'Nama file Excel': name} for group, name in plan], hide_index=True, use_container_width=True)
 st.info('Data, style, tema, tabel, gambar dan chart yang terhubung ke sheet dipertahankan melalui struktur asli XLSX. Urutan tab mengikuti workbook sumber. Jika semua sheet hasil tersembunyi, sheet pertama dibuat visible.')
 st.warning('Formula, named range, atau chart yang merujuk sheet yang tidak ikut dalam file dapat berubah atau tidak berfungsi. Workbook kompleks tertentu ditolak. Hasil bukan sarana redaksi data rahasia: metadata dan cache workbook dapat tetap tersimpan. Periksa hasil sebelum dibagikan.')
-signature = ('2.3', file_key, tuple(plan))
+signature = ('2.4', file_key, tuple(plan))
 result = st.session_state.get('split_result')
 if result and result[0] != signature:
     st.session_state.pop('split_result', None)
