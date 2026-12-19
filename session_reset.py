@@ -3,7 +3,7 @@ UPLOAD_KEY = 'excel_source_upload'
 
 def reset_processing_state(state):
     for key in list(state.keys()):
-        if key != UPLOAD_KEY:
+        if key != UPLOAD_KEY and not key.startswith('merge_'):
             del state[key]
 
 
@@ -14,3 +14,4 @@ def sync_source(state, identity):
     if state.get('split_file') != identity:
         reset_processing_state(state)
         state['split_file'] = identity
+

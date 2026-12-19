@@ -1,6 +1,19 @@
-# Excel Sheet Splitter v2.4
+# Excel Sheet Tools v3.0
 
-Replaces the original merger UI. Upload one .xlsx, choose sheets, download one .xlsx per selected sheet, individually or in a ZIP. Original worksheet names and order remain unchanged; if all selected sheets are hidden, the first is made visible.
+Run with `pip install -r requirements.txt` and `streamlit run app.py`. Test with `python -m unittest discover -s tests`.
+
+## Excel Merger
+
+Upload standard XLSX workbooks (50 MB combined, 200 MB expanded). Choose all sheets, the first in each workbook, a shared name or individual sheets. Sort by upload order, alphabetically or manually. Review the output and download a named XLSX.
+
+- **Separate Sheets** uses filenames by default. Edit each tab name or apply a prefix, suffix or numbering. The merger copies common cell styles, dimensions, merged ranges and standard A1 formulas. Select referenced tabs from the same file so their formulas can be remapped. Table names are regenerated.
+- **Single Sheet** stacks flat tables under one header. Set header, first data row and trailing rows to skip per sheet. Choose matching by unique header or column position. Optional duplicate removal compares cell contents including formula text before source columns are added. Values-only uses Excel's last cached results. Recalculate in Excel first. Column widths follow the first sheet. Excel Tables become ordinary ranges.
+
+The merger uses openpyxl. Review the output in Excel before sharing. Formulas are recalculated by Excel. A workbook uses a single theme. Advanced objects, named ranges, print settings, cached values and other extensions may be lost or altered. Charts, drawings, pivots, validation, conditional formatting and unsupported formula references can block merging. Use a simplified copy if necessary. Removing all uploads clears the corresponding tool's processing state independently.
+
+## Excel Splitter
+
+Upload one .xlsx, choose sheets, download one .xlsx per selected sheet, individually or in a ZIP. Original worksheet names and order remain unchanged; if all selected sheets are hidden, the first is made visible.
 
 The engine edits the XLSX Open Packaging Convention directly, preserving the original style/theme parts, worksheet content, rich text, formulas and cached values, table and drawing relationships. Shared string indices and workbook metadata are adjusted, other worksheet relationships and unreachable parts removed. No Excel desktop or openpyxl save operation is required.
 
@@ -18,6 +31,7 @@ Each selected target has its own clearly labeled text input for the output .xlsx
 
 ## Full session reset
 
-Removing the uploaded workbook with X or replacing it clears all application processing state (previous output bytes, processing mode, fixed and target selections, filename inputs and prefix). The uploader widget itself is left under Streamlit's control. A subsequent upload, including the same workbook, starts with defaults. Normal reruns and download actions retain processing state while the source and output plan stay unchanged. This is a per-session reset, not a browser refresh or a server-wide cache purge.
+Removing the uploaded workbook with X or replacing it clears Splitter processing state (previous output bytes, processing mode, fixed and target selections, filename inputs and prefix). The uploader widget itself is left under Streamlit's control. A subsequent upload, including the same workbook, starts with defaults. Normal reruns and download actions retain processing state while the source and output plan stay unchanged. This is a per-session reset, not a browser refresh or a server-wide cache purge.
 
 Run the reset unit tests with `python -m unittest discover -s tests -p test_session_reset.py`.
+
