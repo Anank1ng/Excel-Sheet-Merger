@@ -10,6 +10,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.formula import Tokenizer
 from openpyxl.utils import column_index_from_string, get_column_letter, quote_sheetname
 
+from drawing_parts import prepare_source, restore_drawings
 from splitter import MAX_INPUT, MAX_EXPANDED, MAX_OUTPUT
 
 INVALID = re.compile(r"[\\/*?:\[\]\x00-\x1f]")
@@ -69,9 +70,6 @@ def inspect_files(files):
                         "xl/pivot",
                         "xl/externallinks",
                         "xl/vba",
-                        "xl/drawings/",
-                        "xl/charts/",
-                        "xl/media/",
                         "xl/embeddings",
                         "xl/querytables",
                         "xl/slicer",
@@ -93,9 +91,13 @@ def inspect_files(files):
 
 
 def rewrite(cell, mapping, rows=None, cols=None):
-    if not isinstance(cell.value, str):
+    return rewrite_formula(cell.value, mapping, rows, cols)
+
+
+def rewrite_formula(value, mapping, rows=None, cols=None):
+    if not isinstance(value, str):
         raise ValueError("Formula array belum didukung.")
-    tokens = Tokenizer(cell.value).items
+    tokens = Tokenizer(value).items
     for token in tokens:
         if token.type == "FUNC" and token.value.upper().split(".")[-1] in (
             "INDIRECT(",
@@ -357,9 +359,16 @@ def merge(files, plan, opt=None, progress=None):
     result._merge_styles = {}
     result.remove(result.active)
     cached = {}
-    for i, sheet, name in plan:
+    drawings = {}
+    selected = {}
+    for number, (i, sheet, name) in enumerate(plan, 1):
         if i not in books:
-            books[i] = load_workbook(BytesIO(files[i].getvalue()), rich_text=True)
+            raw, drawings[i] = prepare_source(files[i])
+            books[i] = load_workbook(BytesIO(raw), rich_text=True)
+            if opt and opt.get("values"):
+                cached[i] = load_workbook(BytesIO(raw), data_only=True)
+        if sheet in drawings[i]:
+            selected.setdefault(i, []).append((number, drawings[i][sheet]))
         ws = books[i][sheet]
         if (
             ws.conditional_formatting
@@ -370,8 +379,6 @@ def merge(files, plan, opt=None, progress=None):
                 f"{sheet}: format bersyarat, validasi data atau proteksi belum didukung."
             )
         if opt and opt.get("values"):
-            if i not in cached:
-                cached[i] = load_workbook(BytesIO(files[i].getvalue()), data_only=True)
             for coord, cell in ws._cells.items():
                 if cell.data_type == "f":
                     source = cached[i][sheet].cell(*coord)
@@ -408,6 +415,16 @@ def merge(files, plan, opt=None, progress=None):
         summary = f"{len(plan)} sheet"
     buf = BytesIO()
     result.save(buf)
+    if selected and opt:
+        notes.append(
+            "Single Sheet hanya menumpuk tabel. Gambar, bentuk dan grafik tidak ikut disalin. Gunakan Separate Sheets untuk mempertahankannya."
+        )
+    elif selected:
+
+        def remap(i, formula):
+            return rewrite_formula("=" + formula.lstrip("="), maps[i])[1:]
+
+        buf = restore_drawings(buf, files, selected, remap)
     if buf.tell() > MAX_OUTPUT:
         raise ValueError("Hasil melebihi 150 MB.")
     preview = []
