@@ -1,4 +1,4 @@
-# Excel Sheet Tools v3.0.1
+# Excel Sheet Tools v3.0.2
 
 Run with `pip install -r requirements.txt` and `streamlit run app.py`. Test with `python -m unittest discover -s tests`.
 

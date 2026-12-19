@@ -10,6 +10,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.formula import Tokenizer
 from openpyxl.utils import column_index_from_string, get_column_letter, quote_sheetname
 
+from excel_styles import finalize_styles
 from drawing_parts import prepare_source, restore_drawings
 from splitter import MAX_INPUT, MAX_EXPANDED, MAX_OUTPUT
 
@@ -425,6 +426,7 @@ def merge(files, plan, opt=None, progress=None):
             return rewrite_formula("=" + formula.lstrip("="), maps[i])[1:]
 
         buf = restore_drawings(buf, files, selected, remap)
+    buf = finalize_styles(buf)
     if buf.tell() > MAX_OUTPUT:
         raise ValueError("Hasil melebihi 150 MB.")
     preview = []
