@@ -10,6 +10,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.formula import Tokenizer
 from openpyxl.utils import column_index_from_string, get_column_letter, quote_sheetname
 
+from sheet_rules import copy_rules
 from excel_styles import finalize_styles
 from drawing_parts import prepare_source, restore_drawings
 from splitter import MAX_INPUT, MAX_EXPANDED, MAX_OUTPUT
@@ -229,6 +230,7 @@ def separate(ws, out, mapping):
         transfer(cell, out.cell(r, c), mapping)
     for area in ws.merged_cells.ranges:
         out.merge_cells(str(area))
+    copy_rules(ws, out, lambda text: rewrite_formula(text, mapping))
     out.sheet_state = ws.sheet_state
 
 
@@ -318,6 +320,19 @@ def append_tables(sources, out, opt):
             if cursor > 1048576:
                 raise ValueError("Jumlah baris melebihi batas Excel.")
             rows[r] = cursor
+        try:
+            copy_rules(
+                ws,
+                out,
+                lambda text: rewrite_formula(
+                    text, {ws.title.casefold(): out.title}, rows, cols
+                ),
+                rows,
+                cols,
+                bool(index),
+            )
+        except ValueError as exc:
+            raise ValueError(f"{filename} / {ws.title}: {exc}") from exc
         for r, target in rows.items():
             if target == 1 and index:
                 continue
@@ -335,6 +350,8 @@ def append_tables(sources, out, opt):
                     cols,
                     template,
                 )
+                if template is not None and ws.protection.sheet:
+                    out.cell(target, d).protection = copy(ws.cell(r, c).protection)
             if target > 1:
                 for j, label in enumerate(extra, width + 1):
                     val = {
@@ -371,14 +388,6 @@ def merge(files, plan, opt=None, progress=None):
         if sheet in drawings[i]:
             selected.setdefault(i, []).append((number, drawings[i][sheet]))
         ws = books[i][sheet]
-        if (
-            ws.conditional_formatting
-            or ws.data_validations.count
-            or ws.protection.sheet
-        ):
-            raise ValueError(
-                f"{sheet}: format bersyarat, validasi data atau proteksi belum didukung."
-            )
         if opt and opt.get("values"):
             for coord, cell in ws._cells.items():
                 if cell.data_type == "f":
@@ -405,7 +414,10 @@ def merge(files, plan, opt=None, progress=None):
         summary = append_tables(sources, result.create_sheet(opt["name"]), opt)
     else:
         for j, ((i, _, _), (_, ws, name)) in enumerate(zip(plan, sources), 1):
-            separate(ws, result.create_sheet(name), maps[i])
+            try:
+                separate(ws, result.create_sheet(name), maps[i])
+            except ValueError as exc:
+                raise ValueError(f"{files[i].name} / {ws.title}: {exc}") from exc
             if progress:
                 progress(j / len(plan))
         visible = next(

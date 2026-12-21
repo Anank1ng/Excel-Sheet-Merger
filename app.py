@@ -11,7 +11,7 @@ from merge_ui import render_merger
 
 st.set_page_config(page_title="Excel Sheet Tools", page_icon="📗", layout="wide")
 st.title("Excel Sheet Tools")
-st.caption("v3.0.2 · Pisahkan atau gabungkan workbook Excel")
+st.caption("v3.0.3 · Pisahkan atau gabungkan workbook Excel")
 split_tab, merge_tab = st.tabs(["✂️ Excel Splitter", "📗 Excel Merger"])
 
 

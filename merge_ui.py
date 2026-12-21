@@ -249,7 +249,7 @@ def render_merger():
         st.error(str(e))
         return
     st.caption(
-        "Separate Sheets menyalin gambar, bentuk dan grafik standar. Single Sheet hanya menggabungkan data tabel tanpa objek visual. Pivot, validasi data, format bersyarat dan referensi kompleks dapat menghalangi proses. Periksa kembali tampilan dan rumus setelah Excel menghitung ulang."
+        "Separate Sheets menyalin gambar, bentuk dan grafik standar. Single Sheet hanya menggabungkan data tabel tanpa objek visual. Format bersyarat, validasi data dan proteksi standar ikut disalin. Gunakan Separate Sheets jika proteksi berbeda. Pivot dan referensi kompleks dapat menghalangi proses. Periksa kembali tampilan dan rumus setelah Excel menghitung ulang."
     )
     signature = (ids, plan, opt, filename)
     if state.get("merge_result", (None,))[0] != signature:

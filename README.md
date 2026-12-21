@@ -1,4 +1,4 @@
-# Excel Sheet Tools v3.0.2
+# Excel Sheet Tools v3.0.3
 
 Run with `pip install -r requirements.txt` and `streamlit run app.py`. Test with `python -m unittest discover -s tests`.
 
@@ -9,7 +9,7 @@ Upload standard XLSX workbooks (50 MB combined, 200 MB expanded). Choose all she
 - **Separate Sheets** uses filenames by default. Edit each tab name or apply a prefix, suffix or numbering. The merger copies common cell styles, dimensions, merged ranges and standard A1 formulas. Select referenced tabs from the same file so their formulas can be remapped. Table names are regenerated.
 - **Single Sheet** stacks flat tables under one header. Set header, first data row and trailing rows to skip per sheet. Choose matching by unique header or column position. Optional duplicate removal compares cell contents including formula text before source columns are added. Values-only uses Excel's last cached results. Recalculate in Excel first. Column widths follow the first sheet. Excel Tables become ordinary ranges.
 
-The merger uses openpyxl. Review the output in Excel before sharing. Formulas are recalculated by Excel. A workbook uses a single theme. Advanced objects, named ranges, print settings, cached values and other extensions may be lost or altered. Separate Sheets carries over standard drawing parts, images and charts and remaps chart references. Single Sheet omits drawing objects and warns when present. Unsupported objects, pivots, validation, conditional formatting and unsupported formula references can block merging. Use a simplified copy if necessary. Removing all uploads clears the corresponding tool's processing state independently.
+The merger uses openpyxl. Review the output in Excel before sharing. Formulas are recalculated by Excel. A workbook uses a single theme. Advanced objects, named ranges, print settings, cached values and other extensions may be lost or altered. Separate Sheets carries over standard drawing parts, images and charts and remaps chart references. Single Sheet omits drawing objects and warns when present. Standard conditional formatting, data validation and sheet protection are copied. Single Sheet maps rules to retained rows and requires compatible protection. Unsupported objects, pivots and complex formula references can block merging. Use a simplified copy if necessary. Removing all uploads clears the corresponding tool's processing state independently.
 
 ## Excel Splitter
 
