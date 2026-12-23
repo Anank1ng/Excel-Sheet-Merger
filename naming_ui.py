@@ -137,19 +137,40 @@ def render_naming():
         key="rename_files",
         on_change=changed,
     )
+    # Keep the retry action outside the file gate. A click sends the current
+    # uploader widget state again, even if automatic processing did not run.
+    process, clear = st.columns(2)
+    retry = process.button(
+        "Proses unggahan", key="rename_process", type="primary", width="stretch"
+    )
+    clear.button("Reset Naming", on_click=reset, key="rename_reset", width="stretch")
     if not files:
+        if retry:
+            st.warning(
+                "Server belum menerima file. Tunggu sampai unggahan selesai, lalu tekan Proses unggahan lagi. "
+                "Jika masih 0, tekan Reset Naming dan unggah bertahap dengan tombol +."
+            )
+        else:
+            st.info(
+                "0 file diterima server. Jika file sudah tampil di atas dan langkah 2 belum muncul, tekan Proses unggahan."
+            )
         return
+    if retry:
+        # Rebuild the editor using saved per-file values, not stale widget state.
+        state.pop("rename_layout", None)
+    st.success(
+        f"{len(files)} file diterima server · {sum(f.size for f in files)/1048576:.2f} MB. "
+        "Periksa jumlah dan urutannya sebelum memberi nama."
+    )
     state.setdefault("rename_Prefix", [])
     state.setdefault("rename_Suffix", [str(i) for i in range(5)])
     state.setdefault("rename_next", 5)
-    a, b = st.columns([3, 1])
-    order = a.radio(
+    order = st.radio(
         "Urutan untuk daftar dan nomor",
         ["Unggahan", "Nama file (1, 2, 10)", "Manual"],
         horizontal=True,
         key="rename_order",
     )
-    b.button("Reset Naming", on_click=reset, key="rename_reset")
     if order.startswith("Nama"):
         files = sorted(files, key=lambda f: natural_key(f.name))
     elif order == "Manual":

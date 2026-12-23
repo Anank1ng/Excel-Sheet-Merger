@@ -1,10 +1,10 @@
-# Excel Sheet Tools v3.1.0
+# Excel Sheet Tools v3.1.1
 
 Run with `pip install -r requirements.txt` and `streamlit run app.py`. Test with `python -m unittest discover -s tests`.
 
 ## Excel Naming Convention
 
-Upload .xlsx, .xlsm, .xlsb or .xls files. Choose upload, natural filename or manual order before assigning periods. Each position in a Sequential List maps to one file in that order. Paste a column or separate values with commas. Missing, blank or extra entries block ZIP generation.
+Upload .xlsx, .xlsm, .xlsb or .xls files. Check the server file count. If the list is visible but the next step does not appear, click **Proses unggahan** to resubmit widget state without clearing the session. Choose upload, natural filename or manual order before assigning periods. Each position in a Sequential List maps to one file in that order. Paste a column or separate values with commas. Missing, blank or extra entries block ZIP generation.
 
 Use the five initial Free Text suffix columns for per-file edits. Add, move or remove prefixes and suffixes and choose Fixed Text, Sequential List or Auto Numbering where needed. Empty components are skipped. Base name overrides replace only the stem. Final overrides replace the entire pattern. The original extension is retained.
 

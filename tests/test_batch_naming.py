@@ -92,3 +92,24 @@ class NamingTests(unittest.TestCase):
         self.assertFalse(app.file_uploader(key="rename_files").value)
         self.assertTrue(app.file_uploader[0].value)
         self.assertFalse(app.exception)
+
+    def test_process_twenty_files(self):
+        app = AppTest.from_file("../app.py", default_timeout=20).run()
+        app.button(key="rename_process").click().run()
+        self.assertTrue(any("belum menerima" in item.value for item in app.warning))
+        batch = [
+            (f"Trial Balance ({i}).xlsx", book(i), "application/octet-stream")
+            for i in range(20)
+        ]
+        app.file_uploader(key="rename_files").set_value(batch).run()
+        self.assertTrue(any("20 file diterima" in item.value for item in app.success))
+        app.selectbox(key="rename_part_0").select("Auto Numbering").run()
+        rev = app.session_state["rename_rev"]
+        app.button(key="rename_process").click().run()
+        self.assertGreater(app.session_state["rename_rev"], rev)
+        app.button(key="rename_run").click().run()
+        self.assertFalse(app.exception)
+        with ZipFile(BytesIO(app.session_state["rename_result"][1])) as z:
+            self.assertEqual(len(z.namelist()), 20)
+            for i, (_, data, _) in enumerate(batch):
+                self.assertEqual(z.read(f"Trial Balance ({i})-{i+1:02}.xlsx"), data)
