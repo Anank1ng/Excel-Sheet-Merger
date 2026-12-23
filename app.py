@@ -12,7 +12,7 @@ from naming_ui import render_naming
 
 st.set_page_config(page_title="Excel Sheet Tools", page_icon="📗", layout="wide")
 st.title("Excel Sheet Tools")
-st.caption("v3.1.3 · Pisahkan, gabungkan, atau ubah nama file Excel")
+st.caption("v3.1.4 · Pisahkan, gabungkan, atau ubah nama file Excel")
 split_tab, merge_tab, naming_tab = st.tabs(["✂️ Excel Splitter", "📗 Excel Merger", "📝 Excel Naming Convention"])
 
 

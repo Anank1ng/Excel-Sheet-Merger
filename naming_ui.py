@@ -18,6 +18,16 @@ def reset(keep_upload=False):
             del state[key]
 
 
+NAME_ORDER = "Nama file (1, 2, 10)"
+
+
+def sort_by_name():
+    state = st.session_state
+    state.rename_order = NAME_ORDER
+    state.pop("rename_layout", None)
+    state.pop("rename_result", None)
+
+
 def changed():
     if not st.session_state.get("rename_files"):
         reset(True)
@@ -111,7 +121,7 @@ def edit_table(files, items):
     }
     config["position"] = st.column_config.NumberColumn("No.", width="small", pinned=True)
     config["source"] = st.column_config.TextColumn(
-        "File asli", width="medium", pinned=True
+        "File asli", width=380, pinned=True
     )
     edited = st.data_editor(
         state.rename_seed,
@@ -168,13 +178,18 @@ def render_naming():
     state.setdefault("rename_Prefix", [])
     state.setdefault("rename_Suffix", [str(i) for i in range(5)])
     state.setdefault("rename_next", 5)
+    # Older sessions can retain upload order and editor rows with no position.
+    batch = tuple(f.file_id for f in files)
+    if state.get("rename_sorted_batch") != batch:
+        sort_by_name()
+        state.rename_sorted_batch = batch
     order = st.radio(
         "Urutan untuk daftar dan nomor",
-        ["Nama file (1, 2, 10)", "Unggahan", "Manual"],
+        [NAME_ORDER, "Unggahan", "Manual"],
         horizontal=True,
         key="rename_order",
     )
-    if order.startswith("Nama"):
+    if order == NAME_ORDER:
         files = sorted(files, key=lambda f: natural_key(f.name))
         st.caption("Nama tanpa nomor muncul lebih dulu, lalu (1), (2), hingga (10) dan seterusnya. Periode mengikuti nomor baris di tabel.")
     elif order == "Manual":
@@ -215,7 +230,16 @@ def render_naming():
         "Untuk periode bulanan, buka Suffix lalu pilih Sequential List dan tempel Jan, Feb, Mar, Apr. Komponen kosong dilewati."
     )
     items = parts("Prefix") + parts("Suffix")
-    st.subheader("3 · Edit per file")
+    title, action = st.columns([3, 2])
+    title.subheader("3 · Edit per file")
+    action.button(
+        "Urutkan ulang berdasarkan nama",
+        key="rename_sort_now",
+        on_click=sort_by_name,
+        width="stretch",
+    )
+    st.text(f"Baris 1 · {files[0].name}")
+
     st.caption(
         "Tempel kolom dari Excel dengan Ctrl+V. Nama dasar kosong mengikuti pola di atas. Nama akhir manual menggantikan seluruh pola. Ekstensi asli tetap dipakai."
     )

@@ -1,10 +1,10 @@
-# Excel Sheet Tools v3.1.3
+# Excel Sheet Tools v3.1.4
 
 Run with `pip install -r requirements.txt` and `streamlit run app.py`. Test with `python -m unittest discover -s tests`.
 
 ## Excel Naming Convention
 
-Upload .xlsx, .xlsm, .xlsb or .xls files. Check the server file count. If the list is visible but the next step does not appear, click **Proses unggahan** to resubmit widget state without clearing the session. Files are sorted by original filename by default, with Report.xlsx before Report (1).xlsx, (2) and (10). The editor and preview show matching row numbers. Upload and manual order remain available. Each position in a Sequential List maps to one file in that order. Paste a column or separate values with commas. Missing, blank or extra entries block ZIP generation.
+Upload .xlsx, .xlsm, .xlsb or .xls files. Check the server file count. If the list is visible but the next step does not appear, click **Proses unggahan** to resubmit widget state without clearing the session. Files are sorted by original filename by default, with Report.xlsx before Report (1).xlsx, (2) and (10). The editor and preview show matching row numbers. Upload and manual order remain available. Changing the file list restores natural order. Use Urutkan ulang berdasarkan nama above the editor to reapply it. Each position in a Sequential List maps to one file in that order. Paste a column or separate values with commas. Missing, blank or extra entries block ZIP generation.
 
 By default the source filename is omitted and only the original extension is kept. Choose **Nama asli** to include the original stem. Empty output names block ZIP generation.
 

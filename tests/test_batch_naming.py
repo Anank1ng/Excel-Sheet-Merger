@@ -150,3 +150,30 @@ class NamingTests(unittest.TestCase):
         self.assertEqual([row["source"] for row in rows], [batch[i][0] for i in (2, 3, 1, 0)])
         app.radio(key="rename_order").set_value("Unggahan").run()
         self.assertEqual([row["source"] for row in app.session_state["rename_seed"]], [f[0] for f in batch])
+
+    def test_rotated_trial_balance_upload_and_stale_state(self):
+        app = AppTest.from_file("../app.py", default_timeout=20).run()
+        originals = [
+            (f"TrialBalance_Trial Balance Report{suffix}.xlsx", book(i), "application/octet-stream")
+            for i, suffix in enumerate([""] + [f" ({n})" for n in range(1, 20)])
+        ]
+        rotated = originals[15:] + originals[:15]
+        app.file_uploader(key="rename_files").set_value(rotated).run()
+        app.radio(key="rename_order").set_value("Unggahan").run()
+        self.assertEqual(app.session_state["rename_seed"][0]["source"], rotated[0][0])
+        app.session_state["rename_sorted_batch"] = None
+        app.run()
+        expected = [row[0] for row in originals]
+        self.assertEqual(list(app.dataframe[0].value["source"]), expected)
+        app.radio(key="rename_order").set_value("Unggahan").run()
+        app.button(key="rename_sort_now").click().run()
+        self.assertEqual(list(app.dataframe[0].value["source"]), expected)
+        self.assertEqual(list(app.dataframe[0].value["position"]), list(range(1, 21)))
+        app.selectbox(key="rename_part_0").select("Sequential List").run()
+        periods = [f"Period {i}" for i in range(1, 21)]
+        app.text_area(key="rename_part_0_list").set_value(", ".join(periods)).run()
+        self.assertEqual(list(app.dataframe[-1].value["File asli"]), expected)
+        app.button(key="rename_run").click().run()
+        with ZipFile(BytesIO(app.session_state["rename_result"][1])) as z:
+            for period, source in zip(periods, originals):
+                self.assertEqual(z.read(period + ".xlsx"), source[1])
