@@ -10,7 +10,8 @@ from zipfile import ZipFile, ZIP_STORED
 from naming import normalize_filename
 
 METHODS = ("Free Text", "Fixed Text", "Sequential List", "Auto Numbering")
-BASE_METHODS = ("Nama asli", "Fixed Text", "Find & Replace")
+NO_ORIGINAL = "Tanpa nama asli"
+BASE_METHODS = (NO_ORIGINAL, "Nama asli", "Fixed Text", "Find & Replace")
 EXTENSIONS = ("xlsx", "xls", "xlsm", "xlsb")
 
 
@@ -62,7 +63,9 @@ def plan_names(originals, edits, base, components, separator):
         errors.append("Isi teks yang ingin diganti.")
     for i, (src, row) in enumerate(zip(originals, edits, strict=True)):
         stem, ext = Path(src).stem, Path(src).suffix
-        if base["method"] == "Fixed Text":
+        if base["method"] == NO_ORIGINAL:
+            stem = ""
+        elif base["method"] == "Fixed Text":
             stem = base["text"]
         elif base["method"] == "Find & Replace" and base["find"]:
             stem = stem.replace(base["find"], base["replace"])

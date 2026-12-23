@@ -104,6 +104,7 @@ class NamingTests(unittest.TestCase):
         app.file_uploader(key="rename_files").set_value(batch).run()
         self.assertTrue(any("20 file diterima" in item.value for item in app.success))
         app.selectbox(key="rename_part_0").select("Auto Numbering").run()
+        app.selectbox(key="rename_base").select("Nama asli").run()
         rev = app.session_state["rename_rev"]
         app.button(key="rename_process").click().run()
         self.assertGreater(app.session_state["rename_rev"], rev)
@@ -113,3 +114,25 @@ class NamingTests(unittest.TestCase):
             self.assertEqual(len(z.namelist()), 20)
             for i, (_, data, _) in enumerate(batch):
                 self.assertEqual(z.read(f"Trial Balance ({i})-{i+1:02}.xlsx"), data)
+
+    def test_default_excludes_report_names(self):
+        app = AppTest.from_file("../app.py", default_timeout=20).run()
+        batch = [
+            (f"TrialBalance_Trial Balance Report{suffix}.xlsx", book(i), "application/octet-stream")
+            for i, suffix in enumerate([" (1)", ""])
+        ]
+        app.file_uploader(key="rename_files").set_value(batch).run()
+        self.assertTrue(app.button(key="rename_run").disabled)
+        app.selectbox(key="rename_sep").select("Spasi")
+        app.selectbox(key="rename_part_0").select("Fixed Text")
+        app.selectbox(key="rename_part_1").select("Sequential List").run()
+        app.text_input(key="rename_part_0_text").set_value("110 JRBML TB As Of")
+        app.text_area(key="rename_part_1_list").set_value("Dec 2023, Jan 2024").run()
+        app.button(key="rename_run").click().run()
+        with ZipFile(BytesIO(app.session_state["rename_result"][1])) as z:
+            self.assertEqual(z.namelist(), [
+                "110 JRBML TB As Of Dec 2023.xlsx",
+                "110 JRBML TB As Of Jan 2024.xlsx",
+            ])
+            for name, source in zip(z.namelist(), batch):
+                self.assertEqual(z.read(name), source[1])

@@ -1,6 +1,7 @@
 import streamlit as st
 from batch_naming import (
     BASE_METHODS,
+    NO_ORIGINAL,
     EXTENSIONS,
     METHODS,
     archive,
@@ -187,7 +188,9 @@ def render_naming():
     st.subheader("2 · Pola nama")
     a, b = st.columns(2)
     base = {"method": a.selectbox("Nama dasar", BASE_METHODS, key="rename_base")}
-    if base["method"] == "Fixed Text":
+    if base["method"] == NO_ORIGINAL:
+        a.caption("Nama asli hanya untuk referensi. Isi prefix, suffix, atau nama baru di tabel.")
+    elif base["method"] == "Fixed Text":
         base["text"] = a.text_input(
             "Nama bersama", placeholder="TB", key="rename_fixed"
         )
@@ -217,6 +220,9 @@ def render_naming():
     originals = [f.name for f in files]
     names, issues, errors = plan_names(originals, edited, base, items, sep)
     st.subheader("4 · Pratinjau dan unduh")
+    if not any(names) and not errors:
+        st.info("Isi nama baru di langkah 2 atau 3 sebelum membuat ZIP.")
+        state.pop("rename_result", None)
     for message in errors:
         st.error(message)
     st.dataframe(
