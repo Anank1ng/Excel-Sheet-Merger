@@ -1,6 +1,14 @@
-# Excel Sheet Tools v3.0.3
+# Excel Sheet Tools v3.1.0
 
 Run with `pip install -r requirements.txt` and `streamlit run app.py`. Test with `python -m unittest discover -s tests`.
+
+## Excel Naming Convention
+
+Upload .xlsx, .xlsm, .xlsb or .xls files. Choose upload, natural filename or manual order before assigning periods. Each position in a Sequential List maps to one file in that order. Paste a column or separate values with commas. Missing, blank or extra entries block ZIP generation.
+
+Use the five initial Free Text suffix columns for per-file edits. Add, move or remove prefixes and suffixes and choose Fixed Text, Sequential List or Auto Numbering where needed. Empty components are skipped. Base name overrides replace only the stem. Final overrides replace the entire pattern. The original extension is retained.
+
+Check the preview for duplicate and invalid names, then generate the ZIP. Workbook contents are copied byte-for-byte. The tool does not validate workbook structure or update external links that refer to old filenames. Reset Naming clears only this tab.
 
 ## Excel Merger
 

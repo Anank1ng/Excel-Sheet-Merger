@@ -1,0 +1,94 @@
+from io import BytesIO
+import unittest
+from zipfile import ZipFile
+
+from openpyxl import Workbook
+from streamlit.testing.v1 import AppTest
+from batch_naming import plan_names, sequence, natural_key
+
+
+def book(i):
+    buf = BytesIO()
+    wb = Workbook()
+    wb.active["A1"] = i
+    wb.active["B1"] = "=A1*2"
+    wb.save(buf)
+    return buf.getvalue()
+
+
+class NamingTests(unittest.TestCase):
+    def test_free_number_fixed(self):
+        names, issues, errors = plan_names(
+            ["one.xlsm", "two.xlsx"],
+            [{"x": "Jan", "base": "TB"}, {"final": "Override.xlsx"}],
+            {"method": "Nama asli"},
+            [
+                dict(method="Auto Numbering", start=1, digits=2, side="Prefix"),
+                dict(method="Free Text", id="x", side="Suffix"),
+                dict(method="Fixed Text", text="Final", side="Suffix"),
+            ],
+            "-",
+        )
+        self.assertEqual(names, ["01-TB-Jan-Final.xlsm", "Override.xlsx"])
+        self.assertFalse(errors or any(issues))
+
+    def test_validation(self):
+        for bad in ["Jan,,Mar", "Jan\n\nMar", "Jan,Feb", "Jan,Feb,Mar,Apr"]:
+            with self.assertRaises(ValueError):
+                sequence(bad, 3)
+        self.assertEqual(sequence("01\r\n02\r\n03\r\n", 3), ["01", "02", "03"])
+        names, issues, _ = plan_names(
+            ["a.xlsx"] * 4,
+            [{"final": val} for val in ["TB", "tb.xlsx", "../bad", "CON"]],
+            {"method": "Nama asli"},
+            [],
+            "_",
+        )
+        self.assertTrue(all(issues))
+        self.assertEqual(sorted(["10", "2", "1"], key=natural_key), ["1", "2", "10"])
+
+    def test_app(self):
+        app = AppTest.from_file("../app.py", default_timeout=20).run()
+        files = [book(i) for i in range(13)]
+        for i, data in enumerate(files):
+            app.file_uploader(key="rename_files").upload(f"Report {i}.xlsx", data)
+        app.run()
+        self.assertFalse(app.exception)
+        app.selectbox(key="rename_base").select("Fixed Text")
+        app.selectbox(key="rename_part_0").select("Sequential List").run()
+        self.assertTrue(app.button(key="rename_run").disabled)
+        app.text_input(key="rename_fixed").set_value("TB")
+        periods = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec Period13".split()
+        app.text_area(key="rename_part_0_list").set_value(", ".join(periods)).run()
+        app.button(key="rename_run").click().run()
+        self.assertFalse(app.exception)
+        with ZipFile(BytesIO(app.session_state["rename_result"][1])) as z:
+            self.assertEqual(len(z.namelist()), 13)
+            for p, data in zip(periods, files):
+                self.assertEqual(z.read(f"TB-{p}.xlsx"), data)
+        app.button(key="rename_add_Suffix").click().run()
+        self.assertEqual(len(app.session_state["rename_Suffix"]), 6)
+        app.button(key="rename_part_0↓").click().run()
+        self.assertEqual(app.session_state["rename_Suffix"][1], "0")
+        app.text_input(key="rename_fixed").set_value("New").run()
+        self.assertNotIn("rename_result", app.session_state)
+        app.file_uploader(key="rename_files").clear().run()
+        self.assertNotIn("rename_edits", app.session_state)
+        self.assertFalse(app.exception)
+
+    def test_independent_reset(self):
+        app = AppTest.from_file("../app.py", default_timeout=15).run()
+        data = book(3)
+        app.file_uploader(key="rename_files").upload("Same.xlsx", data).upload(
+            "Same.xlsx", data
+        ).run()
+        self.assertTrue(app.button(key="rename_run").disabled)
+        app.selectbox(key="rename_part_0").select("Auto Numbering").run()
+        app.button(key="rename_run").click().run()
+        app.file_uploader[0].upload("Report.xlsx", data).run()
+        self.assertIn("rename_result", app.session_state)
+        app.button(key="rename_reset").click().run()
+        self.assertNotIn("rename_result", app.session_state)
+        self.assertFalse(app.file_uploader(key="rename_files").value)
+        self.assertTrue(app.file_uploader[0].value)
+        self.assertFalse(app.exception)

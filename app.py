@@ -8,11 +8,12 @@ from naming import rename_plan
 from session_reset import UPLOAD_KEY, reset_processing_state, sync_source
 
 from merge_ui import render_merger
+from naming_ui import render_naming
 
 st.set_page_config(page_title="Excel Sheet Tools", page_icon="📗", layout="wide")
 st.title("Excel Sheet Tools")
-st.caption("v3.0.3 · Pisahkan atau gabungkan workbook Excel")
-split_tab, merge_tab = st.tabs(["✂️ Excel Splitter", "📗 Excel Merger"])
+st.caption("v3.1.0 · Pisahkan, gabungkan, atau ubah nama file Excel")
+split_tab, merge_tab, naming_tab = st.tabs(["✂️ Excel Splitter", "📗 Excel Merger", "📝 Excel Naming Convention"])
 
 
 def render_splitter():
@@ -145,3 +146,6 @@ with split_tab:
     render_splitter()
 with merge_tab:
     render_merger()
+
+with naming_tab:
+    render_naming()
