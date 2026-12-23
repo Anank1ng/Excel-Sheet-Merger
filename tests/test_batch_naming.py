@@ -101,7 +101,8 @@ class NamingTests(unittest.TestCase):
             (f"Trial Balance ({i}).xlsx", book(i), "application/octet-stream")
             for i in range(20)
         ]
-        app.file_uploader(key="rename_files").set_value(batch).run()
+        app.file_uploader(key="rename_files").set_value(batch[5:] + batch[:5]).run()
+        self.assertEqual([row["source"] for row in app.session_state["rename_seed"]], [f[0] for f in batch])
         self.assertTrue(any("20 file diterima" in item.value for item in app.success))
         app.selectbox(key="rename_part_0").select("Auto Numbering").run()
         app.selectbox(key="rename_base").select("Nama asli").run()
@@ -134,5 +135,18 @@ class NamingTests(unittest.TestCase):
                 "110 JRBML TB As Of Dec 2023.xlsx",
                 "110 JRBML TB As Of Jan 2024.xlsx",
             ])
-            for name, source in zip(z.namelist(), batch):
+            for name, source in zip(z.namelist(), reversed(batch)):
                 self.assertEqual(z.read(name), source[1])
+
+    def test_natural_and_upload_order(self):
+        app = AppTest.from_file("../app.py", default_timeout=20).run()
+        batch = [
+            (f"Report{suffix}.xlsx", book(i), "application/octet-stream")
+            for i, suffix in enumerate([" (10)", " (2)", "", " (1)"])
+        ]
+        app.file_uploader(key="rename_files").set_value(batch).run()
+        rows = app.session_state["rename_seed"]
+        self.assertEqual([row["position"] for row in rows], [1, 2, 3, 4])
+        self.assertEqual([row["source"] for row in rows], [batch[i][0] for i in (2, 3, 1, 0)])
+        app.radio(key="rename_order").set_value("Unggahan").run()
+        self.assertEqual([row["source"] for row in app.session_state["rename_seed"]], [f[0] for f in batch])

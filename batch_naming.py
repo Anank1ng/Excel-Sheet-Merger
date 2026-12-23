@@ -16,9 +16,11 @@ EXTENSIONS = ("xlsx", "xls", "xlsm", "xlsb")
 
 
 def natural_key(name):
+    # Ignore the extension so Report.xlsx sorts before Report (1).xlsx.
+    stem = Path(name).stem
     return tuple(
-        (1, int(x)) if x.isdigit() else (0, x.casefold())
-        for x in re.split(r"([0-9]+)", name)
+        (1, int(x)) if x.isascii() and x.isdigit() else (0, x.casefold())
+        for x in re.split(r"([0-9]+)", stem)
     )
 
 

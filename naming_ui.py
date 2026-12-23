@@ -99,22 +99,24 @@ def edit_table(files, items):
         previous = state.get("rename_edits", {})
         state.rename_seed = [
             {
+                "position": position,
                 "source": f.name,
                 **{k: previous.get(f.file_id, {}).get(k, "") for k in columns},
             }
-            for f in files
+            for position, f in enumerate(files, 1)
         ]
     config = {
         k: st.column_config.TextColumn(label, width="medium")
         for k, label in columns.items()
     }
+    config["position"] = st.column_config.NumberColumn("No.", width="small", pinned=True)
     config["source"] = st.column_config.TextColumn(
         "File asli", width="medium", pinned=True
     )
     edited = st.data_editor(
         state.rename_seed,
         column_config=config,
-        disabled=["source"],
+        disabled=["position", "source"],
         hide_index=True,
         num_rows="fixed",
         key=f"rename_grid_{state.rename_rev}",
@@ -168,12 +170,13 @@ def render_naming():
     state.setdefault("rename_next", 5)
     order = st.radio(
         "Urutan untuk daftar dan nomor",
-        ["Unggahan", "Nama file (1, 2, 10)", "Manual"],
+        ["Nama file (1, 2, 10)", "Unggahan", "Manual"],
         horizontal=True,
         key="rename_order",
     )
     if order.startswith("Nama"):
         files = sorted(files, key=lambda f: natural_key(f.name))
+        st.caption("Nama tanpa nomor muncul lebih dulu, lalu (1), (2), hingga (10) dan seterusnya. Periode mengikuti nomor baris di tabel.")
     elif order == "Manual":
         ranks = [
             st.number_input(
@@ -228,11 +231,12 @@ def render_naming():
     st.dataframe(
         [
             {
+                "No.": position,
                 "File asli": src,
                 "Nama di ZIP": dest,
                 "Status": issue or ("Daftar belum lengkap" if errors else "Siap"),
             }
-            for src, dest, issue in zip(originals, names, issues)
+            for position, (src, dest, issue) in enumerate(zip(originals, names, issues), 1)
         ],
         hide_index=True,
         width="stretch",
